@@ -1,4 +1,5 @@
 using SpaceBattle.Infrastructure;
+using SpaceBattle.Engine;
 
 namespace SpaceBattle.GameCore;
 
@@ -11,7 +12,7 @@ public sealed class Match
     private readonly Rules _rules;
     private readonly Func<int, Cell> _meteorAt;
     private readonly Dictionary<string, Ship> _players;
-    private readonly Queue<(Ship Ship, Order Order)> _orders = new();
+    private readonly GameLoop _loop;
     private readonly HashSet<string> _orderedPlayers = [];
     private int _elapsed;
     private MatchResult? _result;
@@ -30,6 +31,7 @@ public sealed class Match
         _rules = rules;
         _meteorAt = meteorAt;
         _players = arena.Ships.ToDictionary(s => s.Player);
+        _loop = new GameLoop(new ActionCommand(Advance));
     }
 
     private static readonly IReadOnlyDictionary<Order, string> OrderKeys = new Dictionary<Order, string>
@@ -51,7 +53,7 @@ public sealed class Match
         if (!_players.TryGetValue(player, out var ship)) throw new KeyNotFoundException(player);
         if (!OrderKeys.ContainsKey(order)) throw new ArgumentOutOfRangeException(nameof(order));
         if (!_orderedPlayers.Add(player)) return false;
-        _orders.Enqueue((ship, order));
+        _loop.Enqueue(new ActionCommand(() => _ioc.Resolve<Func<Ship, ICommand>>(OrderKeys[order])(ship).Execute()));
         return true;
     }
 
@@ -61,7 +63,7 @@ public sealed class Match
         _inTick = true;
         try
         {
-            new InSeparateScopeCommand(_ioc, _scope, new ActionCommand(Advance)).Execute();
+            new InSeparateScopeCommand(_ioc, _scope, new ActionCommand(() => { _arena.Now = _elapsed; _loop.Tick(); })).Execute();
             return _arena.DrainEvents();
         }
         catch
@@ -76,12 +78,6 @@ public sealed class Match
     public bool Faulted { get; private set; }
     private void Advance()
     {
-        _arena.Now = _elapsed;
-        while (_orders.TryDequeue(out var input))
-        {
-            var key = OrderKeys[input.Order];
-            _ioc.Resolve<Func<Ship, ICommand>>(key)(input.Ship).Execute();
-        }
         _orderedPlayers.Clear();
         _arena.AdvanceShots();
         if (_elapsed > 0 && _elapsed % _rules.MeteorInterval == 0)
