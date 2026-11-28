@@ -34,9 +34,10 @@ internal sealed class MatchFactory(IoC ioc, Scope root)
             }),
             new ActionCommand(() =>
             {
-                arena = new Arena(rules, ships.ToArray(), obstacles ?? []);
-                scope.Register("Game.Arena", () => arena);
                 configure?.Invoke(scope);
+                var damage = ioc.Resolve<IShotDamagePolicy>("Combat.ShotDamage");
+                arena = new Arena(rules, ships.ToArray(), obstacles ?? [], damage);
+                scope.Register("Game.Arena", () => arena);
                 scope.Seal();
             })
         ]);

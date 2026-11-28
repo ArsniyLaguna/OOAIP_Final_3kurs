@@ -18,14 +18,16 @@ internal sealed class Arena
     }
 
     private readonly Rules _rules;
+    private readonly IShotDamagePolicy _shotDamage;
     private readonly HashSet<Cell> _walls;
     private readonly List<Shot> _shots = [];
     private readonly List<GameEvent> _events = [];
     public IReadOnlyList<Ship> Ships { get; }
     public int Now { get; set; }
-    public Arena(Rules rules, Ship[] ships, IEnumerable<Cell> walls)
+    public Arena(Rules rules, Ship[] ships, IEnumerable<Cell> walls, IShotDamagePolicy shotDamage)
     {
         _rules = rules;
+        _shotDamage = shotDamage;
         Ships = Array.AsReadOnly(ships);
         _walls = walls.ToHashSet();
         if (_walls.Any(p => p.Outside(rules) || ships.Any(s => s.Spawn == p)))
@@ -79,7 +81,12 @@ internal sealed class Arena
                     || p.Y == _rules.Height - 1 || _walls.Contains(p)) return true;
                 var target = Ships.FirstOrDefault(s => s != shot.Owner && s.Position == p);
                 if (target == null) continue;
-                Hit(target, _rules.ShotDamage, shot.Owner);
+                if (target.Team != shot.Owner.Team)
+                {
+                    var damage = _shotDamage.Calculate(shot.Owner.Snapshot(), target.Snapshot(), _rules.ShotDamage);
+                    if (damage < 0) throw new InvalidOperationException("Урон не может быть отрицательным.");
+                    Hit(target, damage, shot.Owner);
+                }
                 return true;
             }
             return false;

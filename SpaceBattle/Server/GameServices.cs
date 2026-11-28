@@ -11,6 +11,7 @@ internal sealed class GameServices : IDisposable
     internal GameServices()
     {
         _root.Register<Func<ShipState, Heading>>("Movement.Direction", () => ship => ship.Heading);
+        _root.Register<IShotDamagePolicy>("Combat.ShotDamage", () => new FixedShotDamagePolicy());
         new RegisterGameCommands(_root, this).Execute();
         _ioc = new IoC(_root);
     }
