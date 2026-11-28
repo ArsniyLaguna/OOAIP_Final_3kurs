@@ -1,0 +1,28 @@
+<Project>
+  <!-- Each entry describes one role presented by a ship in the current match. -->
+  <ItemGroup>
+    <ShipAction Include="Move" Role="IMovable" Method="MoveForward" Bind="game.Move(ship)" Context=", GameServices game" Args=", game" />
+    <ShipAction Include="Rotate" Role="IRotatable" Method="TurnRight" Bind="ship.Rotate()" />
+    <ShipAction Include="Fire" Role="IWeapon" Method="Shoot" Bind="game.Fire(ship)" Context=", GameServices game" Args=", game" />
+    <ShipAction Include="Supply" Role="ISupplyRequester" Method="RequestDelivery" Bind="game.Supply(ship)" Context=", GameServices game" Args=", game" />
+  </ItemGroup>
+  <Target Name="GenerateShipAdapters" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <GeneratedBindings>$(IntermediateOutputPath)ShipBindings.g.cs</GeneratedBindings>
+    </PropertyGroup>
+    <ItemGroup>
+      <BindingLine Include="// Generated from GameCommands.targets. Changes will be overwritten." />
+      <BindingLine Include="using SpaceBattle.Infrastructure%3B" />
+      <BindingLine Include="using SpaceBattle.GameCore%3B" />
+      <BindingLine Include="namespace SpaceBattle.Server%3B" />
+      <BindingLine Include="@(ShipAction->'internal sealed class %(Identity)Adapter(Ship ship%(Context)) : %(Role) { public void %(Method)() =&gt; %(Bind)%3B }')" />
+      <BindingLine Include="@(ShipAction->'public sealed class %(Identity)Command(%(Role) target) : ICommand { public void Execute() =&gt; target.%(Method)()%3B }')" />
+      <BindingLine Include="internal sealed class RegisterGameCommands(Scope root, GameServices game) : ICommand {" />
+      <BindingLine Include="public void Execute() {" />
+      <BindingLine Include="@(ShipAction->'root.Register&lt;Func&lt;Ship, ICommand&gt;&gt;(&quot;Command.%(Identity)&quot;, () =&gt; ship =&gt; new %(Identity)Command(new %(Identity)Adapter(ship%(Args))))%3B')" />
+      <BindingLine Include="} }" />
+      <Compile Include="$(GeneratedBindings)" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(GeneratedBindings)" Lines="@(BindingLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+</Project>
