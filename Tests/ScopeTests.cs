@@ -6,6 +6,14 @@ namespace SpaceBattle.Tests;
 public class ScopeTests
 {
     [Fact]
+    public void MacroRunsEveryStepInDeclaredOrder()
+    {
+        List<int> seen = [];
+        new MacroCommand([new ActionCommand(() => seen.Add(2)), new ActionCommand(() => seen.Add(1))]).Execute();
+        Assert.Equal(new[] { 2, 1 }, seen);
+    }
+
+    [Fact]
     public void MacroSnapshotsItsStepsAndStopsAtFirstError()
     {
         List<int> seen = [];
