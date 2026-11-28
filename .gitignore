@@ -1,0 +1,7 @@
+bin/
+obj/
+TestResults/
+.reference/
+.review/
+match-result.json
+.DS_Store
